@@ -20,25 +20,39 @@ export function drawHud(ctx, world) {
   ctx.fillStyle = '#2dd4bf';
   ctx.fillRect(0, FIELD.top - 3, FIELD.width, 3);
 
-  // Lives in the left corner: one orb per life plus the count.
+  // Lives in the left corner: three orb slots plus the count. A spent
+  // life keeps a bright outline instead of vanishing, so x0 at game
+  // over still reads as three lost orbs, not an empty corner.
   text(ctx, 'LIVES', 26, 24, 22, '#94a3b8', 'left', 700);
-  for (let i = 0; i < Math.max(world.lives, 0); i++) {
+  for (let i = 0; i < PLAYER.startLives; i++) {
     const x = 44 + i * 38;
     const y = 58;
-    const glow = ctx.createRadialGradient(x, y, 2, x, y, 16);
-    glow.addColorStop(0, '#fff7cc');
-    glow.addColorStop(0.55, '#facc15');
-    glow.addColorStop(1, 'rgba(250,204,21,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(x, y, 16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fef9c3';
-    ctx.beginPath();
-    ctx.arc(x, y, 8, 0, Math.PI * 2);
-    ctx.fill();
+    if (i < world.lives) {
+      const glow = ctx.createRadialGradient(x, y, 2, x, y, 16);
+      glow.addColorStop(0, '#fff7cc');
+      glow.addColorStop(0.55, '#facc15');
+      glow.addColorStop(1, 'rgba(250,204,21,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(250,204,21,0.10)';
+      ctx.beginPath();
+      ctx.arc(x, y, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(254,240,138,0.75)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 11, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
-  text(ctx, `x${Math.max(world.lives, 0)}`, 44 + Math.max(world.lives, 0) * 38 + 6, 58, 30, '#fef08a', 'left');
+  text(ctx, `x${Math.max(world.lives, 0)}`, 44 + PLAYER.startLives * 38 + 6, 58, 30, '#fef08a', 'left');
 
   // Score at the top centre, the biggest number on screen.
   text(ctx, 'SCORE', FIELD.width / 2, 20, 20, '#94a3b8', 'center', 700);
@@ -59,7 +73,7 @@ export function drawHud(ctx, world) {
     ctx.fillRect(FIELD.width / 2 - 150, FIELD.top + 72, 300, 10);
     ctx.fillStyle = hot ? '#e879f9' : '#facc15';
     ctx.fillRect(FIELD.width / 2 - 150, FIELD.top + 72, 300 * frac, 10);
-    text(ctx, `${combo.chain} CHAIN`, FIELD.width / 2 + 166, FIELD.top + 77, 20, '#cbd5e1', 'left', 700);
+    text(ctx, `${combo.chain} CHAIN`, FIELD.width / 2 - 166, FIELD.top + 77, 20, '#cbd5e1', 'right', 700);
   }
 
   // Dash readiness, bottom left: a filled pip means the dash is live.
@@ -68,7 +82,7 @@ export function drawHud(ctx, world) {
   ctx.beginPath();
   ctx.arc(42, FIELD.height - 36, 13, 0, Math.PI * 2);
   ctx.fill();
-  text(ctx, ready ? 'DASH READY — SPACE' : 'DASH…', 66, FIELD.height - 36, 22, ready ? '#99f6e4' : '#64748b', 'left', 700);
+  text(ctx, ready ? 'DASH READY — SPACE' : 'DASH CHARGING', 66, FIELD.height - 36, 22, ready ? '#99f6e4' : '#a8b8cc', 'left', 700);
 
   // PULSE charge along the bottom centre; full means the next dash bursts.
   const pulseW = 380;

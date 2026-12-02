@@ -27,14 +27,40 @@ export function addPopup(combo, x, y, text, size, color, anchored = false) {
   const cx = Math.max(200, Math.min(1080, x));
   const popup = { x: cx, y: Math.max(178, y), text, size, color, age: 0, life: 1.05 };
   const clearOf = (p) => combo.popups.every((q) => {
-    const need = Math.max(p.size, q.size) >= 52 ? 150 : 95;
+    // Two big numbers need a full glyph width plus air between centres
+    // (a "+225" at 76px is ~170px wide, so 190px keeps the glyphs from
+    // touching at cell scale); a big number beside a small word needs
+    // less, and two small words less still.
+    const need = p.size >= 52 && q.size >= 52 ? 190 : Math.max(p.size, q.size) >= 52 ? 160 : 95;
     return Math.hypot(p.x - q.x, p.y - q.y) >= need;
   });
   // An anchored popup (the burst summary) keeps its place by the ring;
-  // later popups step clear around it instead.
-  for (let step = 0; step < 6 && !anchored && !clearOf(popup); step++) {
-    if (step % 2 === 0) popup.y = Math.max(185, popup.y - 58);
-    else popup.x = Math.max(200, Math.min(1080, popup.x + (popup.x < 640 ? -130 : 130)));
+  // later popups step clear around it instead. Candidates ring the
+  // spawn point — up first, then diagonals, then wider — and the first
+  // clear one wins; if none is fully clear, the roomiest candidate is
+  // kept, so a popup near a corner is never trapped against the clamp.
+  if (!anchored && !clearOf(popup)) {
+    const offsets = [
+      [0, -72], [-160, -72], [160, -72], [-200, 0], [200, 0],
+      [-160, 72], [160, 72], [0, 72], [0, -144], [-200, -120],
+      [200, -120], [-280, 0], [280, 0], [0, 144],
+      [0, -216], [-240, -180], [240, -180], [-360, -72], [360, -72],
+      [-360, 72], [360, 72], [-240, 180], [240, 180], [0, 216],
+    ];
+    let bestCand = null;
+    let bestMin = -1;
+    for (const [ox, oy] of offsets) {
+      const cand = {
+        x: Math.max(200, Math.min(1080, popup.x + ox)),
+        y: Math.max(185, Math.min(640, popup.y + oy)),
+        size: popup.size,
+      };
+      if (clearOf(cand)) { bestCand = cand; break; }
+      const nearest = Math.min(...combo.popups.map((q) => Math.hypot(cand.x - q.x, cand.y - q.y)));
+      if (nearest > bestMin) { bestMin = nearest; bestCand = cand; }
+    }
+    popup.x = bestCand.x;
+    popup.y = bestCand.y;
   }
   combo.popups.push(popup);
   if (combo.popups.length > 14) combo.popups.shift();
@@ -72,7 +98,7 @@ export function onBurstKill(combo, shard) {
   combo.bestMultiplier = Math.max(combo.bestMultiplier, combo.multiplier);
   const points = COMBO.burstPointsPerShard * combo.multiplier;
   const fresh = combo.popups.filter((p) => p.text.startsWith('+') && p.age < 0.3).length;
-  addPopup(combo, shard.x + ((fresh % 3) - 1) * 110, shard.y - 26 - Math.floor(fresh / 3) * 52, `+${points}`, combo.multiplier >= 5 ? 76 : 52, '#f0abfc');
+  addPopup(combo, shard.x + ((fresh % 3) - 1) * 140, shard.y - 26 - Math.floor(fresh / 3) * 64, `+${points}`, combo.multiplier >= 5 ? 76 : 52, '#f0abfc');
   return points;
 }
 

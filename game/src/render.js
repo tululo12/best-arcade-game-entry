@@ -48,21 +48,22 @@ function polygon(ctx, x, y, radius, sides, rotation) {
   ctx.closePath();
 }
 
-function drawShard(ctx, shard, time) {
+function drawShard(ctx, shard, time, scale = 1) {
   const color = SHARDS[shard.kind].color;
+  const radius = shard.radius * scale;
   ctx.save();
   ctx.shadowColor = color;
   ctx.shadowBlur = 16;
   ctx.fillStyle = color;
   if (shard.kind === 'drifter' || shard.kind === 'mini') {
-    polygon(ctx, shard.x, shard.y, shard.radius, 3, shard.spin);
+    polygon(ctx, shard.x, shard.y, radius, 3, shard.spin);
     ctx.fill();
     ctx.fillStyle = '#0b1226';
-    polygon(ctx, shard.x, shard.y, shard.radius * 0.45, 3, shard.spin);
+    polygon(ctx, shard.x, shard.y, radius * 0.45, 3, shard.spin);
     ctx.fill();
   } else if (shard.kind === 'seeker') {
     const pulse = 1 + Math.sin(time * 7 + shard.id) * 0.1;
-    polygon(ctx, shard.x, shard.y, shard.radius * pulse, 4, shard.spin);
+    polygon(ctx, shard.x, shard.y, radius * pulse, 4, shard.spin);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.beginPath();
@@ -73,17 +74,27 @@ function drawShard(ctx, shard, time) {
     ctx.arc(shard.x, shard.y, 2.2, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    polygon(ctx, shard.x, shard.y, shard.radius, 6, shard.spin);
+    polygon(ctx, shard.x, shard.y, radius, 6, shard.spin);
     ctx.fill();
     ctx.strokeStyle = '#431407';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(shard.x - shard.radius * 0.7, shard.y);
-    ctx.lineTo(shard.x, shard.y - shard.radius * 0.4);
-    ctx.lineTo(shard.x + shard.radius * 0.7, shard.y + shard.radius * 0.2);
+    ctx.moveTo(shard.x - radius * 0.7, shard.y);
+    ctx.lineTo(shard.x, shard.y - radius * 0.4);
+    ctx.lineTo(shard.x + radius * 0.7, shard.y + radius * 0.2);
     ctx.stroke();
   }
   ctx.restore();
+}
+
+// On the title screen the demo field reads at a glance: shards near
+// the arena centre draw up to 1.4x larger, easing off with distance
+// so nothing pops at an edge. Gameplay rendering is untouched.
+function titleShardScale(world, shard) {
+  if (world.screen !== SCREEN_TITLE) return 1;
+  const dist = Math.hypot(shard.x - 640, shard.y - 520);
+  const falloff = Math.max(0, 1 - dist / 330);
+  return 1 + 0.4 * falloff;
 }
 
 function drawPlayer(ctx, world) {
@@ -153,7 +164,7 @@ function drawBanner(ctx, world) {
   const { banner } = world;
   const fade = banner.age < 0.2 ? banner.age / 0.2 : banner.age > banner.life - 0.3 ? Math.max(0, (banner.life - banner.age) / 0.3) : 1;
   ctx.globalAlpha = fade;
-  ctx.fillStyle = 'rgba(4,6,20,0.55)';
+  ctx.fillStyle = 'rgba(4,6,20,0.38)';
   ctx.fillRect(0, 300, FIELD.width, 150);
   text(ctx, banner.text, FIELD.width / 2, 350, 68, '#ffffff');
   text(ctx, banner.sub, FIELD.width / 2, 406, 32, '#a5f3fc', 'center', 700);
@@ -182,7 +193,9 @@ function drawTitle(ctx, world) {
     ctx.fillRect(FIELD.width / 2 - 150, 422, 300, 10);
     ctx.fillStyle = hot ? '#e879f9' : '#facc15';
     ctx.fillRect(FIELD.width / 2 - 150, 422, 300 * frac, 10);
-    text(ctx, `${combo.chain} CHAIN`, FIELD.width / 2 + 166, 427, 20, '#cbd5e1', 'left', 700);
+    // The chain count sits left of the bar, clear of the right-hand
+    // arena where kill popups land.
+    text(ctx, `${combo.chain} CHAIN`, FIELD.width / 2 - 166, 427, 20, '#cbd5e1', 'right', 700);
   }
   const blink = Math.sin(world.time * 3.2) > -0.2;
   if (blink) text(ctx, 'PRESS ENTER OR CLICK TO START', FIELD.width / 2, 572, 36, '#5eead4');
@@ -190,11 +203,15 @@ function drawTitle(ctx, world) {
 }
 
 function drawGameOver(ctx, world) {
-  // A lighter veil than a full blackout: the final arena stays visible
-  // behind the result, so the cell still reads as a living game that
-  // ended, while the white result text keeps its contrast.
-  ctx.fillStyle = 'rgba(10,2,8,0.72)';
+  // A light veil, not a blackout: the final arena — shards, orb, trail,
+  // particles — stays clearly visible behind the result, so the cell
+  // still reads as a living game that ended. The result text carries a
+  // dark shadow so it keeps its contrast over the brighter arena.
+  ctx.fillStyle = 'rgba(10,2,8,0.55)';
   ctx.fillRect(0, FIELD.top, FIELD.width, FIELD.height - FIELD.top);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.85)';
+  ctx.shadowBlur = 10;
   text(ctx, 'GAME OVER', FIELD.width / 2, 240, 92, '#fb7185');
   text(ctx, world.deathReason, FIELD.width / 2, 306, 30, '#fda4af', 'center', 700);
   text(ctx, `SCORE ${world.score.toLocaleString('en-US')}`, FIELD.width / 2, 392, 76, '#ffffff');
@@ -202,11 +219,12 @@ function drawGameOver(ctx, world) {
   text(ctx, `${world.kills} SHARDS SHATTERED · ${world.grazes} GRAZES`, FIELD.width / 2, 518, 30, '#a5f3fc', 'center', 700);
   const blink = Math.sin(world.time * 3.2) > -0.2;
   if (blink) text(ctx, 'PRESS R — INSTANT RESTART', FIELD.width / 2, 590, 38, '#5eead4');
+  ctx.restore();
 }
 
 export function draw(ctx, world) {
   drawArena(ctx, world);
-  for (const shard of world.shards) drawShard(ctx, shard, world.time);
+  for (const shard of world.shards) drawShard(ctx, shard, world.time, titleShardScale(world, shard));
   if (world.burstRing) {
     const frac = world.burstRing.age / 0.45;
     const radius = COMBO.burstRadius * frac;
@@ -230,7 +248,9 @@ export function draw(ctx, world) {
     ctx.stroke();
     ctx.restore();
   }
-  if (world.screen !== SCREEN_OVER) drawPlayer(ctx, world);
+  // The orb and its trail stay on screen at game over too: the veil
+  // dims them, but the final cell still shows where the run ended.
+  drawPlayer(ctx, world);
   for (const particle of world.particles) {    ctx.globalAlpha = 1 - particle.age / particle.life;
     ctx.fillStyle = particle.color;
     ctx.fillRect(particle.x - particle.size / 2, particle.y - particle.size / 2, particle.size, particle.size);
