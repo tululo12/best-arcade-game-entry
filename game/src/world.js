@@ -141,11 +141,13 @@ export function stepWorld(world, move, dash, dt) {
     const result = tryDash(player, world.combo, move);
     if (result === 'burst') {
       world.burstRing = { x: player.x, y: player.y, age: 0 };
-      let cleared = 0;
+      // The summary popup is placed first so it stays anchored to the
+      // ring; the per-shard popups then step clear around it.
+      const cleared = world.shards.filter((shard) => shard.active && burstHits(player, shard)).length;
+      addPopup(world.combo, player.x, player.y - 70, `PRISM BURST x${cleared}`, 66, '#f0abfc', true);
       for (const shard of world.shards) {
-        if (shard.active && burstHits(player, shard)) { shatter(world, shard, true); cleared += 1; }
+        if (shard.active && burstHits(player, shard)) shatter(world, shard, true);
       }
-      addPopup(world.combo, player.x, player.y - 70, `PRISM BURST x${cleared}`, 66, '#f0abfc');
       sfx.burst();
     } else if (result === 'dash') {
       sfx.dash();

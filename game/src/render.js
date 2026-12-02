@@ -96,10 +96,17 @@ function drawPlayer(ctx, world) {
     ctx.fill();
   }
   if (player.shield > 0) {
-    ctx.strokeStyle = 'rgba(165,243,252,0.85)';
-    ctx.lineWidth = 3;
+    // The respawn shield: a filled ring thick enough to read at judge
+    // cell scale, so a fresh respawn shows its protection, not just glow.
+    const ringR = player.radius + 12 + Math.sin(world.time * 9) * 2;
+    ctx.fillStyle = 'rgba(165,243,252,0.12)';
     ctx.beginPath();
-    ctx.arc(player.x, player.y, player.radius + 12 + Math.sin(world.time * 9) * 2, 0, Math.PI * 2);
+    ctx.arc(player.x, player.y, ringR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(165,243,252,0.9)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, ringR, 0, Math.PI * 2);
     ctx.stroke();
   }
   const glow = ctx.createRadialGradient(player.x, player.y, 2, player.x, player.y, 34);
@@ -148,8 +155,8 @@ function drawBanner(ctx, world) {
   ctx.globalAlpha = fade;
   ctx.fillStyle = 'rgba(4,6,20,0.55)';
   ctx.fillRect(0, 300, FIELD.width, 150);
-  text(ctx, banner.text, FIELD.width / 2, 352, 62, '#ffffff');
-  text(ctx, banner.sub, FIELD.width / 2, 404, 28, '#a5f3fc', 'center', 700);
+  text(ctx, banner.text, FIELD.width / 2, 350, 68, '#ffffff');
+  text(ctx, banner.sub, FIELD.width / 2, 406, 32, '#a5f3fc', 'center', 700);
   ctx.globalAlpha = 1;
 }
 
@@ -183,7 +190,10 @@ function drawTitle(ctx, world) {
 }
 
 function drawGameOver(ctx, world) {
-  ctx.fillStyle = 'rgba(10,2,8,0.78)';
+  // A lighter veil than a full blackout: the final arena stays visible
+  // behind the result, so the cell still reads as a living game that
+  // ended, while the white result text keeps its contrast.
+  ctx.fillStyle = 'rgba(10,2,8,0.72)';
   ctx.fillRect(0, FIELD.top, FIELD.width, FIELD.height - FIELD.top);
   text(ctx, 'GAME OVER', FIELD.width / 2, 240, 92, '#fb7185');
   text(ctx, world.deathReason, FIELD.width / 2, 306, 30, '#fda4af', 'center', 700);

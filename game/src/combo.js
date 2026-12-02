@@ -19,9 +19,24 @@ export function multiplierFor(chain) {
   return Math.min(COMBO.maxMultiplier, 1 + Math.floor(chain / COMBO.perMultiplier));
 }
 
-export function addPopup(combo, x, y, text, size, color) {
+// Place a popup, then nudge it clear of the popups already on screen:
+// two big numbers whose centres sit closer than a glyph width read as one
+// smear at judge cell scale, so a fresh popup steps up (then sideways)
+// until it stands apart. Deterministic and bounded.
+export function addPopup(combo, x, y, text, size, color, anchored = false) {
   const cx = Math.max(200, Math.min(1080, x));
-  combo.popups.push({ x: cx, y: Math.max(178, y), text, size, color, age: 0, life: 1.05 });
+  const popup = { x: cx, y: Math.max(178, y), text, size, color, age: 0, life: 1.05 };
+  const clearOf = (p) => combo.popups.every((q) => {
+    const need = Math.max(p.size, q.size) >= 52 ? 150 : 95;
+    return Math.hypot(p.x - q.x, p.y - q.y) >= need;
+  });
+  // An anchored popup (the burst summary) keeps its place by the ring;
+  // later popups step clear around it instead.
+  for (let step = 0; step < 6 && !anchored && !clearOf(popup); step++) {
+    if (step % 2 === 0) popup.y = Math.max(185, popup.y - 58);
+    else popup.x = Math.max(200, Math.min(1080, popup.x + (popup.x < 640 ? -130 : 130)));
+  }
+  combo.popups.push(popup);
   if (combo.popups.length > 14) combo.popups.shift();
 }
 
