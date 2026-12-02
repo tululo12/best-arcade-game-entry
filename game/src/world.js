@@ -145,7 +145,7 @@ export function stepWorld(world, move, dash, dt) {
       for (const shard of world.shards) {
         if (shard.active && burstHits(player, shard)) { shatter(world, shard, true); cleared += 1; }
       }
-      addPopup(world.combo, player.x, player.y - 70, `PRISM BURST x${cleared}`, 58, '#f0abfc');
+      addPopup(world.combo, player.x, player.y - 70, `PRISM BURST x${cleared}`, 66, '#f0abfc');
       sfx.burst();
     } else if (result === 'dash') {
       sfx.dash();

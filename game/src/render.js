@@ -20,11 +20,11 @@ function comboHue(world) {
 function drawArena(ctx, world) {
   const hue = comboHue(world);
   const bg = ctx.createRadialGradient(640, 420, 80, 640, 420, 820);
-  bg.addColorStop(0, `hsl(${hue}, 55%, 10%)`);
+  bg.addColorStop(0, `hsl(${hue}, 55%, 13%)`);
   bg.addColorStop(1, '#04050e');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-  ctx.strokeStyle = `hsla(${hue}, 90%, 65%, 0.16)`;
+  ctx.strokeStyle = `hsla(${hue}, 90%, 65%, 0.2)`;
   ctx.lineWidth = 1;
   for (let x = 0; x <= FIELD.width; x += 64) {
     ctx.beginPath(); ctx.moveTo(x, FIELD.top); ctx.lineTo(x, FIELD.height); ctx.stroke();
@@ -154,16 +154,29 @@ function drawBanner(ctx, world) {
 }
 
 function drawTitle(ctx, world) {
-  ctx.fillStyle = 'rgba(3,4,14,0.42)';
+  ctx.fillStyle = 'rgba(3,4,14,0.3)';
   ctx.fillRect(0, FIELD.top, FIELD.width, FIELD.height - FIELD.top);
   const hue = comboHue(world);
   ctx.save();
   ctx.shadowColor = `hsl(${hue}, 95%, 65%)`;
   ctx.shadowBlur = 34;
-  text(ctx, 'PRISM DASH', FIELD.width / 2, 206, 118, '#ffffff');
+  text(ctx, 'PRISM DASH', FIELD.width / 2, 196, 110, '#ffffff');
   ctx.restore();
-  text(ctx, 'DASH THROUGH THE SHARDS — NEVER TOUCH ONE', FIELD.width / 2, 288, 34, '#fde68a');
-  text(ctx, 'SPACE / CLICK: DASH   ·   GRAZE TO CHARGE THE PULSE   ·   FULL PULSE = PRISM BURST', FIELD.width / 2, 334, 24, '#a5f3fc', 'center', 700);
+  text(ctx, 'DASH THROUGH THE SHARDS — NEVER TOUCH ONE', FIELD.width / 2, 272, 34, '#fde68a');
+  text(ctx, 'SPACE / CLICK: DASH   ·   GRAZE TO CHARGE THE PULSE   ·   FULL PULSE = PRISM BURST', FIELD.width / 2, 316, 24, '#a5f3fc', 'center', 700);
+  // The demo's combo gets its own clear band under the controls line, so
+  // the title never sits on top of the multiplier the demo just earned.
+  const { combo } = world;
+  if (combo.chain > 0) {
+    const hot = combo.multiplier >= 5;
+    text(ctx, `COMBO x${combo.multiplier}`, FIELD.width / 2, 388, 64, hot ? '#f0abfc' : '#fde68a');
+    const frac = Math.max(0, combo.timer / COMBO.decaySeconds);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(FIELD.width / 2 - 150, 422, 300, 10);
+    ctx.fillStyle = hot ? '#e879f9' : '#facc15';
+    ctx.fillRect(FIELD.width / 2 - 150, 422, 300 * frac, 10);
+    text(ctx, `${combo.chain} CHAIN`, FIELD.width / 2 + 166, 427, 20, '#cbd5e1', 'left', 700);
+  }
   const blink = Math.sin(world.time * 3.2) > -0.2;
   if (blink) text(ctx, 'PRESS ENTER OR CLICK TO START', FIELD.width / 2, 572, 36, '#5eead4');
   text(ctx, '3 LIVES · WAVES ESCALATE · COMBO PAYS FOR RISK', FIELD.width / 2, 622, 24, '#94a3b8', 'center', 700);
@@ -186,11 +199,26 @@ export function draw(ctx, world) {
   for (const shard of world.shards) drawShard(ctx, shard, world.time);
   if (world.burstRing) {
     const frac = world.burstRing.age / 0.45;
-    ctx.strokeStyle = `rgba(240,171,252,${1 - frac})`;
-    ctx.lineWidth = 8 - frac * 5;
+    const radius = COMBO.burstRadius * frac;
+    ctx.save();
+    ctx.fillStyle = `rgba(232,121,249,${0.16 * (1 - frac)})`;
     ctx.beginPath();
-    ctx.arc(world.burstRing.x, world.burstRing.y, COMBO.burstRadius * frac, 0, Math.PI * 2);
+    ctx.arc(world.burstRing.x, world.burstRing.y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowColor = '#e879f9';
+    ctx.shadowBlur = 26;
+    ctx.strokeStyle = `rgba(240,171,252,${1 - frac * 0.7})`;
+    ctx.lineWidth = 10 - frac * 5;
+    ctx.beginPath();
+    ctx.arc(world.burstRing.x, world.burstRing.y, radius, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = `rgba(255,255,255,${0.85 * (1 - frac)})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(world.burstRing.x, world.burstRing.y, radius * 0.82, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
   if (world.screen !== SCREEN_OVER) drawPlayer(ctx, world);
   for (const particle of world.particles) {    ctx.globalAlpha = 1 - particle.age / particle.life;

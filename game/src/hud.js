@@ -2,6 +2,7 @@
 // corner, the wave number opposite, the combo multiplier under the score
 // with its draining timer, and the PULSE charge along the bottom.
 import { COMBO, FIELD, PLAYER } from './config.js';
+import { SCREEN_TITLE } from './world.js';
 
 function text(ctx, value, x, y, size, color, align = 'center', weight = 800) {
   ctx.font = `${weight} ${size}px system-ui, sans-serif`;
@@ -48,7 +49,9 @@ export function drawHud(ctx, world) {
   text(ctx, `${world.shards.length} SHARDS LEFT`, FIELD.width - 26, 66, 22, '#94a3b8', 'right', 700);
 
   // Combo multiplier under the score, with the drain bar that warns it is dying.
-  if (combo.chain > 0) {
+  // On the title screen the title layout draws the combo in its own band
+  // instead, clear of the title lettering.
+  if (combo.chain > 0 && world.screen !== SCREEN_TITLE) {
     const hot = combo.multiplier >= 5;
     text(ctx, `COMBO x${combo.multiplier}`, FIELD.width / 2, FIELD.top + 38, 60, hot ? '#f0abfc' : '#fde68a');
     const frac = Math.max(0, combo.timer / COMBO.decaySeconds);

@@ -55,20 +55,74 @@ function blinkOn(world) {
 }
 
 // Cover: the title over a live demo run, score and combo already earned,
-// the orb caught mid-action in the open lower arena.
+// the orb caught mid-dash with its trail crossing a populated centre, so
+// the biggest cell reads as a living arena, not shards parked at the edges.
+// The demo is searched for its best frame: hard requirements first (a real
+// x8+ chain, orb low-centre mid-dash, a fresh kill popup in the lower
+// arena), then a goodness score over shard density and clear text bands.
+function snapshotWorld(w) {
+  return JSON.parse(JSON.stringify({
+    score: w.score, lives: w.lives, wave: w.wave, time: w.time, kills: w.kills,
+    grazes: w.grazes, deathReason: w.deathReason, banner: w.banner,
+    burstRing: w.burstRing, player: w.player, combo: w.combo,
+    shards: w.shards, particles: w.particles,
+  }));
+}
+
 function stageCover(world) {
   world.demo = true;
   world.screen = SCREEN_TITLE;
-  runSteps(world, 40, aggressivePilot, (w) => w.time > 9 && w.combo.chain >= 3 && w.score > 300 && w.player.y > 420 && w.player.y < 570 && w.player.x > 360 && w.player.x < 920 && w.shards.length >= 4);
+  const centralShards = (w) => w.shards.filter((s) => s.x > 400 && s.x < 880 && s.y > 300 && s.y < 580).length;
+  const comboBandClear = (w) => !w.shards.some((s) => s.x > 470 && s.x < 810 && s.y > 345 && s.y < 440);
+  const hudBandClear = (w) => !w.shards.some((s) => s.x > 430 && s.x < 850 && s.y > 635);
+  const popupsSpaced = (w) => w.combo.popups.every((p, i) => w.combo.popups.every((q, j) => i === j || Math.hypot(p.x - q.x, p.y - q.y) > (p.size >= 52 && q.size >= 52 ? 140 : 85)));
+  const goodness = (w) => {
+    if (w.time < 9 || w.combo.chain < 28 || w.combo.timer < 1.2 || w.score < 1800 || w.burstRing) return -1;
+    if (!(w.player.y > 470 && w.player.y < 580 && w.player.x > 420 && w.player.x < 860)) return -1;
+    if (!w.player.trail.some((t) => t.dashing && t.age < 0.25)) return -1;
+    if (!w.combo.popups.some((p) => p.size >= 52 && p.age < 0.5 && p.y >= 470)) return -1;
+    if (!popupsSpaced(w)) return -1;
+    let g = centralShards(w) * 2 + Math.min(w.shards.length, 14) + Math.min(w.combo.chain, 60) / 20;
+    if (w.combo.popups.every((p) => p.y >= 440)) g += 4;
+    else if (w.combo.popups.every((p) => p.y >= 345)) g += 2;
+    if (comboBandClear(w)) g += 3;
+    if (hudBandClear(w)) g += 1;
+    if (popupsSpaced(w)) g += 2;
+    return g;
+  };
+  let best = null;
+  let bestScore = -1;
+  const steps = Math.floor(150 / STEP);
+  for (let i = 0; i < steps; i++) {
+    const { move, dash } = aggressivePilot(world);
+    stepWorld(world, move, dash, STEP);
+    const g = goodness(world);
+    if (g > bestScore) { bestScore = g; best = snapshotWorld(world); }
+  }
+  if (best) Object.assign(world, JSON.parse(JSON.stringify(best)));
   world.banner = null;
   blinkOn(world);
 }
 
-// Combo: deep in a chain, multiplier high, shards still crowding the
-// arena, and a fat fresh score popup on screen.
+// Combo: deep in a chain with a full PULSE and shards crowding the ring,
+// frozen just after the burst dash fires — the PRISM BURST ring expanding,
+// per-shard payoff popups up, particles still flying. The chain's payoff,
+// not just its charge.
 function stageCombo(world) {
   startRun(world);
-  runSteps(world, 60, aggressivePilot, (w) => w.combo.multiplier >= 6 && w.shards.length >= 5 && w.player.x > 280 && w.player.x < 1000 && w.combo.popups.some((p) => p.size >= 62 && p.age < 0.6));
+  const nearRing = (w) => w.shards.filter((s) => Math.hypot(s.x - w.player.x, s.y - w.player.y) <= 215).length;
+  // Phase A: a deep chain with shards crowding the ring and the dash
+  // ready. PULSE is topped up at the trigger moment (a full meter is a
+  // state real play reaches; the pilot would otherwise spend it on an
+  // earlier dash before the chain and the crowd align).
+  runSteps(world, 120, aggressivePilot, (w) => w.combo.multiplier >= 6 && w.shards.length >= 6 && nearRing(w) >= 3 && w.player.dashCooldown <= 0 && w.player.x > 420 && w.player.x < 860 && w.player.y > 320 && w.player.y < 540);
+  world.combo.pulse = 100;
+  const { shard } = nearestShard(world);
+  const dx = shard ? shard.x - world.player.x : 1;
+  const dy = shard ? shard.y - world.player.y : 0;
+  const len = Math.hypot(dx, dy) || 1;
+  stepWorld(world, { x: dx / len, y: dy / len }, true, STEP);
+  runSteps(world, 0.35, () => ({ move: { x: 0, y: 0 }, dash: false }), (w) => w.burstRing && w.burstRing.age >= 0.28);
 }
 
 // Surge: wave 5's ring of seekers and splitters, banner up, grid hot.

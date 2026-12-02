@@ -20,7 +20,8 @@ export function multiplierFor(chain) {
 }
 
 export function addPopup(combo, x, y, text, size, color) {
-  combo.popups.push({ x, y: Math.max(178, y), text, size, color, age: 0, life: 1.05 });
+  const cx = Math.max(200, Math.min(1080, x));
+  combo.popups.push({ x: cx, y: Math.max(178, y), text, size, color, age: 0, life: 1.05 });
   if (combo.popups.length > 14) combo.popups.shift();
 }
 
@@ -36,20 +37,28 @@ export function onDashKill(combo, shard) {
 }
 
 // A near miss: small points, real PULSE charge. Risk without contact pays.
+// Only one GRAZE popup lives at a time: grazes can chain fast, and stacked
+// ghosts of the same word read as noise instead of feedback.
 export function onGraze(combo, shard) {
   const points = COMBO.grazePoints * combo.multiplier;
   combo.pulse = Math.min(100, combo.pulse + COMBO.grazeCharge);
-  const recentGraze = combo.popups.some((p) => p.text.startsWith('GRAZE') && p.age < 0.45);
-  if (!recentGraze) addPopup(combo, shard.x, shard.y + 36, `GRAZE +${points}`, 30, '#a5f3fc');
+  const grazeAlive = combo.popups.some((p) => p.text.startsWith('GRAZE'));
+  if (!grazeAlive) addPopup(combo, shard.x, shard.y + 36, `GRAZE +${points}`, 30, '#a5f3fc');
   return points;
 }
 
+// A shard cleared by the burst ring pays 25x the multiplier; each one
+// pops its own magenta number so the ring's payoff is readable shard by
+// shard, not just as a single summary line.
 export function onBurstKill(combo, shard) {
   combo.chain += 1;
   combo.timer = COMBO.decaySeconds;
   combo.multiplier = multiplierFor(combo.chain);
   combo.bestMultiplier = Math.max(combo.bestMultiplier, combo.multiplier);
-  return COMBO.burstPointsPerShard * combo.multiplier;
+  const points = COMBO.burstPointsPerShard * combo.multiplier;
+  const fresh = combo.popups.filter((p) => p.text.startsWith('+') && p.age < 0.3).length;
+  addPopup(combo, shard.x + ((fresh % 3) - 1) * 110, shard.y - 26 - Math.floor(fresh / 3) * 52, `+${points}`, combo.multiplier >= 5 ? 76 : 52, '#f0abfc');
+  return points;
 }
 
 export function stepCombo(combo, dt) {
